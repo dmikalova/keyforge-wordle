@@ -6,7 +6,7 @@ require (
 	github.com/a-h/templ v0.3.1118
 	github.com/dmikalova/keyforge-data v1.20.4
 	github.com/dmikalova/keyforge-ui v0.19.0
-	github.com/dmikalova/mklv-ui v0.26.0
+	github.com/dmikalova/mklv-ui v0.35.1
 	github.com/dmikalova/project-standards v1.46.1
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/magefile/mage v1.17.2
