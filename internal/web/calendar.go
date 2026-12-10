@@ -40,6 +40,5 @@ func CalendarURL(year int, month time.Month, selected time.Time) string {
 // legend tells what the colors of the calendar mean.
 var legend = []layout.Legend{
 	{Status: "won", Label: "found"},
-	{Status: "lost", Label: "missed"},
 	{Status: "playing", Label: "in progress"},
 }

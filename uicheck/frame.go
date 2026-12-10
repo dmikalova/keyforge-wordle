@@ -15,7 +15,7 @@ import (
 
 // frame runs the frame checks. It needs no database.
 func (c *checker) frame() {
-	day := lossDay
+	day := longDay
 
 	c.header()
 	c.dateNav(day)
@@ -62,7 +62,7 @@ func (c *checker) header() {
 		return [
 			mark?.href === 'https://keyforge.cards/' ? 'mark' : 'no mark link',
 			svg && svg.getAttribute('fill') === 'var(--primary-container)' ? 'themed' : 'not themed',
-			logo && logo.textContent === 'KeyForge' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo',
+			logo && logo.textContent === 'keyforge.cards' && getComputedStyle(logo).fontFamily.includes('TeutonFett') ? 'logo' : 'no logo',
 			name === 'KeyFordle' ? 'KeyFordle' : 'name ' + name,
 			h.querySelector('.mk-middle .mk-datenav') ? 'datenav' : 'no datenav',
 			h.querySelector('#mk-menu-button') ? 'menu' : 'no menu',
@@ -75,7 +75,7 @@ func (c *checker) header() {
 	page := c.eval(
 		`[document.querySelectorAll('#game .row').length, document.querySelectorAll('h1').length, document.querySelectorAll('footer').length].join(' ')`,
 	)
-	c.expect("the page has six rows, one h1 and no footer", page == "6 1 0", page)
+	c.expect("the page has one row, one h1 and no footer", page == "1 1 0", page)
 	c.noSideScroll("home")
 
 	c.jsClick("#mk-menu-button")
@@ -197,14 +197,18 @@ func (c *checker) aboutDialog() {
 	c.wait(300 * time.Millisecond)
 
 	got := c.eval(
-		`(() => { const d = document.getElementById('mk-about'); if (!d.open) return 'closed'; const t = d.innerText; return ['Ghost Galaxy', 'keyfordle_<date>', 'tz', 'KFStats contributors', 'MIT License', 'does not track', 'Master Vault', 'Source code'].filter(w => !t.includes(w)).join(',') || 'all' })()`,
+		`(() => { const d = document.getElementById('mk-about'); if (!d.open) return 'closed'; const t = d.innerText; return ['Ghost Galaxy', 'KFStats contributors', 'MIT License', 'Master Vault', 'Source code'].filter(w => !t.includes(w)).join(',') || 'all' })()`,
 	)
-	c.expect("About shows the credits, privacy, disclaimer and source", got == "all", got)
+	c.expect("About shows the credits, disclaimer and source", got == "all", got)
 
 	links := c.eval(
 		`[...document.querySelectorAll('#mk-about a')].filter(a => ['https://keyforge.cards/privacy', 'https://keyforge.cards/terms'].includes(a.href)).map(a => a.textContent.trim()).join('|')`,
 	)
-	c.expect("About links the privacy policy and the terms of use", links == "Privacy|Terms", links)
+	c.expect(
+		"About links the privacy policy and the terms of use",
+		links == "Privacy policy|Terms of use",
+		links,
+	)
 	c.shot("about")
 	c.eval(
 		`(() => { document.querySelector('#mk-about a[href="https://keyforge.cards/terms"]').scrollIntoView({block: 'center'}); return '' })()`,

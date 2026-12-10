@@ -1,9 +1,6 @@
 package web
 
 import (
-	"strconv"
-
-	"github.com/dmikalova/keyforge-wordle/internal/game"
 	"github.com/dmikalova/mklv-ui/icons"
 	"github.com/dmikalova/mklv-ui/layout"
 )
@@ -21,7 +18,7 @@ templ aboutText() {
 	<p>
 		KeyFordle is a daily guessing game for KeyForge cards. Each day has one
 		card. Search for a card and guess it. Each guess shows how the card compares
-		to the card of the day. You have { strconv.Itoa(game.MaxGuesses) } tries.
+		to the card of the day. Guess as many times as you want.
 	</p>
 	<p>
 		Pick another day in the calendar. Press <kbd>r</kbd> to go to a random day
@@ -33,7 +30,7 @@ templ aboutText() {
 templ howToPlay() {
 	<div class="howto">
 		<p>
-			Find today's card in { strconv.Itoa(game.MaxGuesses) } guesses. Each guess shows how <strong>your guess</strong> compares to today's card. A new card comes at midnight, your local time.
+			Find today's card. Guess as many times as you want. Each guess shows how <strong>your guess</strong> compares to today's card. A new card comes at midnight, your local time.
 		</p>
 		<ul>
 			<li><span class="key hit">@hintIcon("check")</span><span>Same as today's card.</span></li>

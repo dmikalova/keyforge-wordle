@@ -1,6 +1,6 @@
 // Command uicheck plays KeyFordle in headless Chrome at a desk width and a
 // phone width. It checks what the Go tests do not reach: the page is not
-// blank, a won game and a lost game play to the end, the day's card stays out
+// blank, a short game and a long game play to the end, the day's card stays out
 // of the page until the game ends, a reload restores the game, the stats and
 // the calendar open, the tz cookie picks the local day, and the phone layout
 // has no horizontal scroll. Run it with `mage ui:check`.
@@ -35,8 +35,8 @@ var misses = []string{
 	"Anger", "Dextre", "Lava Ball", "Fogbank",
 }
 
-// lossDay is the past day that the loss check plays.
-const lossDay = "2019-06-01"
+// longDay is the past day that the long game check plays.
+const longDay = "2019-06-01"
 
 func main() {
 	base := flag.String("base", "http://localhost:8080", "the URL of the site")
@@ -123,7 +123,7 @@ func run(base, out, db string, w width) bool {
 	}
 
 	c.win()
-	c.lose()
+	c.long()
 	c.stats()
 	c.calendar()
 	c.random()
@@ -362,12 +362,12 @@ func (c *checker) win() {
 		strings.Contains(c.text(".result-box"), answer),
 		c.text(".result-box strong"),
 	)
-	c.expect("tries", c.text(".tries") == "Guessed in 3/6 tries", c.text(".tries"))
+	c.expect("tries", c.text(".tries") == "Found in 3 guesses", c.text(".tries"))
 
 	share := c.eval(`document.querySelector('.share').dataset.share`)
 	c.expect(
 		"share text",
-		strings.HasPrefix(share, "KeyFordle ") && strings.Contains(share, "3/6 guesses"),
+		strings.HasPrefix(share, "KeyFordle ") && strings.Contains(share, "3 guesses"),
 		share,
 	)
 	c.expect(
@@ -412,52 +412,30 @@ func (c *checker) win() {
 	c.jsClick(".mk-peek-dialog[open] [data-mk-close]")
 }
 
-// lose plays a past day: six misses, Continue, one more miss, then Show
-// answer.
-func (c *checker) lose() {
-	c.open("/d/" + lossDay)
+// long plays a past day: seven misses do not end the game, then the eighth
+// guess finds the card.
+func (c *checker) long() {
+	c.open("/d/" + longDay)
 	c.eval(
-		`(() => { localStorage.removeItem('keyfordle_` + lossDay + `'); localStorage.removeItem('keyfordle_completed_` + lossDay + `'); return '' })()`,
+		`(() => { localStorage.removeItem('keyfordle_` + longDay + `'); localStorage.removeItem('keyfordle_completed_` + longDay + `'); return '' })()`,
 	)
-	c.open("/d/" + lossDay)
+	c.open("/d/" + longDay)
 
-	answer := c.answer(lossDay)
-	names := wrong(answer, 7)
+	answer := c.answer(longDay)
 
-	for _, name := range names[:6] {
+	for _, name := range wrong(answer, 7) {
 		c.guess(name, false)
 	}
 
-	c.waitFor(`document.querySelector('.out') !== null`)
-	c.expect(
-		"out of guesses",
-		strings.Contains(c.text(".out"), "Out of guesses after 6 tries."),
-		c.text(".out"),
-	)
-	c.expect("six misses hold no answer", !c.spoils(answer), answer)
+	c.expect("seven misses hold no answer", !c.spoils(answer), answer)
+	c.expect("seven misses and one empty row", c.count(".row:not(.empty)") == 7 &&
+		c.count(".row.empty") == 1, strconv.Itoa(c.count(".row")))
+	c.expect("no limit", c.count(".out") == 0 && c.count(".result-box") == 0, c.text("#game"))
+	c.shot("long")
 
-	c.jsClick(".out button.primary")
-	c.waitFor(`document.querySelectorAll('.row').length === 7`)
-	c.expect("Continue adds a row", c.count(".row") == 7, strconv.Itoa(c.count(".row")))
-
-	c.guess(names[6], false)
-	c.expect("still guessing", strings.Contains(c.text(".out"), "Still guessing."), c.text(".out"))
-
-	c.eval(
-		`(() => { [...document.querySelectorAll('.out button')].find(b => b.textContent.includes('Show answer'))?.click(); return '' })()`,
-	)
-	c.waitFor(`document.querySelector('.result-box.lost') !== null`)
-	c.expect(
-		"the loss",
-		strings.Contains(c.text(".result-box"), "Better luck tomorrow!"),
-		c.text(".result-title"),
-	)
-	c.expect(
-		"the shown answer",
-		strings.Contains(c.text(".result-box"), answer),
-		c.text(".result-box strong"),
-	)
-	c.expect("used", c.text(".tries") == "You used 7 guesses", c.text(".tries"))
+	c.guess(answer, false)
+	c.waitFor(`document.querySelector('.result-box.won') !== null`)
+	c.expect("found late", c.text(".tries") == "Found in 8 guesses", c.text(".tries"))
 
 	// The answer opens its card view after the game ends.
 	c.jsClick(".answer-card")
@@ -466,13 +444,12 @@ func (c *checker) lose() {
 	c.expect("the card view of the answer", title == answer, title)
 	c.shot("answer-card")
 	c.jsClick(".mk-peek-dialog[open] [data-mk-close]")
-	c.shareGrid("lost game", 7)
-	c.noSideScroll("lost game")
-	c.shot("lost")
+	c.shareGrid("long game", 8)
+	c.noSideScroll("long game")
 
-	c.open("/d/" + lossDay)
-	c.waitFor(`document.querySelector('.result-box.lost') !== null`)
-	c.shareGrid("reloaded past day", 7)
+	c.open("/d/" + longDay)
+	c.waitFor(`document.querySelector('.result-box.won') !== null`)
+	c.shareGrid("reloaded past day", 8)
 }
 
 // stats opens Your stats after the two games.
@@ -488,7 +465,7 @@ func (c *checker) stats() {
 
 // calendar opens the day picker and checks the played days' colors.
 func (c *checker) calendar() {
-	c.open("/d/" + lossDay)
+	c.open("/d/" + longDay)
 	c.jsClick(".mk-datenav-pick")
 	c.wait(300 * time.Millisecond)
 	c.expect(
@@ -499,11 +476,11 @@ func (c *checker) calendar() {
 		"",
 	)
 	c.expect(
-		"the lost day is marked",
-		c.count(`.mk-day[data-status="lost"]`) >= 1,
-		strconv.Itoa(c.count(`.mk-day[data-status="lost"]`)),
+		"the found day is marked",
+		c.count(`.mk-day[data-status="won"]`) >= 1,
+		strconv.Itoa(c.count(`.mk-day[data-status="won"]`)),
 	)
-	c.expect("the calendar has the legend", c.count(".mk-cal-legend .mk-swatch") == 3,
+	c.expect("the calendar has the legend", c.count(".mk-cal-legend .mk-swatch") == 2,
 		strconv.Itoa(c.count(".mk-cal-legend .mk-swatch")))
 
 	// The month buttons load the month before, with the status colors.
@@ -528,7 +505,7 @@ func (c *checker) live() {
 	c.clear()
 	c.open("/")
 
-	c.expect("six empty rows", c.count(".row.empty") == 6, strconv.Itoa(c.count(".row.empty")))
+	c.expect("one empty row", c.count(".row.empty") == 1, strconv.Itoa(c.count(".row.empty")))
 	c.noSideScroll("/")
 	c.shot("live")
 
@@ -538,7 +515,7 @@ func (c *checker) live() {
 	c.shot("live-guess")
 	c.clear()
 
-	c.open("/d/" + lossDay)
+	c.open("/d/" + longDay)
 	c.expect(
 		"a past day",
 		strings.Contains(c.text(".day-line"), "(a past day)"),
@@ -556,7 +533,7 @@ func (c *checker) random() {
 
 	u := c.eval(`location.pathname`)
 	c.expect("random day URL", strings.HasPrefix(u, "/d/"), u)
-	c.expect("the random day has a board", c.count(".row") >= 6, strconv.Itoa(c.count(".row")))
+	c.expect("the random day has a board", c.count(".row") >= 1, strconv.Itoa(c.count(".row")))
 }
 
 // localToday checks that the tz cookie picks the day.

@@ -187,18 +187,6 @@ main {
   color: var(--muted);
 }
 
-.day-stats .won {
-  color: var(--primary);
-}
-
-.day-stats .lost {
-  color: var(--error);
-}
-
-.day-stats .rate {
-  color: var(--primary);
-}
-
 .day-stats .avg {
   color: var(--tertiary);
 }
@@ -382,20 +370,6 @@ main {
   color: var(--error);
 }
 
-.out {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-  padding: 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--card);
-  font-size: 0.9rem;
-}
-
 .result-box {
   margin-bottom: 1.25rem;
   padding: 1rem;
@@ -406,11 +380,6 @@ main {
 .result-box.won {
   background: var(--primary-container);
   color: var(--on-primary-container);
-}
-
-.result-box.lost {
-  background: var(--error-container);
-  color: var(--on-error-container);
 }
 
 .result-title {

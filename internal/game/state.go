@@ -9,21 +9,16 @@ import (
 	"github.com/dmikalova/keyforge-wordle/internal/cards"
 )
 
-// MaxReplay bounds the guesses of one game. A player who continues may guess
-// past MaxGuesses, but no real game comes near this.
+// MaxReplay bounds the guesses of one game. A player may guess as often as
+// they want, but no real game comes near this.
 const MaxReplay = 200
 
 // State is one player's game of one day.
 type State struct {
 	Guesses []Guess
-	// Won is true when a guess named the day's card.
+	// Won is true when a guess named the day's card. Only a win ends the
+	// game.
 	Won bool
-	// Continued is true when the player kept guessing after MaxGuesses
-	// misses. The game already counts as lost.
-	Continued bool
-	// Revealed is true when the player chose to see the card after
-	// MaxGuesses misses.
-	Revealed bool
 }
 
 // The errors of a guess the game refuses.
@@ -35,9 +30,8 @@ var (
 
 // Replay rebuilds a game from the names of its guesses, oldest first. A name
 // that is not in the pool, a repeated name and any name after the winning
-// guess are skipped. Continued and revealed count only after MaxGuesses
-// misses, the only time the page offers them.
-func Replay(pool *cards.Pool, target cards.Card, names []string, continued, revealed bool) State {
+// guess are skipped.
+func Replay(pool *cards.Pool, target cards.Card, names []string) State {
 	var st State
 
 	seen := map[string]bool{}
@@ -57,18 +51,13 @@ func Replay(pool *cards.Pool, target cards.Card, names []string, continued, reve
 		st.Won = name == target.Name
 	}
 
-	if !st.Won && len(st.Guesses) >= MaxGuesses {
-		st.Continued = continued
-		st.Revealed = revealed
-	}
-
 	return st
 }
 
 // Apply adds a guess. It refuses a card that is not in the pool, a card the
-// game already has, and any guess after the game ends.
+// game already has, and any guess after the win.
 func (s *State) Apply(pool *cards.Pool, target cards.Card, name string) error {
-	if s.Finished() || len(s.Guesses) >= MaxReplay {
+	if s.Won || len(s.Guesses) >= MaxReplay {
 		return ErrOver
 	}
 
@@ -89,40 +78,23 @@ func (s *State) Apply(pool *cards.Pool, target cards.Card, name string) error {
 	return nil
 }
 
-// Finished reports whether the player can no longer guess: a win, a shown
-// card, or MaxGuesses misses without Continue.
-func (s *State) Finished() bool {
-	return s.Won || s.Revealed || (!s.Continued && len(s.Guesses) >= MaxGuesses)
-}
+// Finished reports whether the game is over. Only a win ends it.
+func (s *State) Finished() bool { return s.Won }
 
-// OutOfGuesses reports whether the player missed MaxGuesses times and has not
-// seen the card yet. The page then offers Continue and Show answer.
-func (s *State) OutOfGuesses() bool {
-	return !s.Won && !s.Revealed && len(s.Guesses) >= MaxGuesses
-}
-
-// Shown reports whether the page shows the day's card: after a win or after
-// Show answer.
-func (s *State) Shown() bool { return s.Finished() && (s.Won || s.Revealed) }
-
-// Rows is the number of guess rows on the page. A continuing player gets one
-// empty row below their guesses.
+// Rows is the number of rows on the page: one for each guess, and one empty
+// row for the next guess while the game goes on.
 func (s *State) Rows() int {
-	if !s.Continued {
-		return MaxGuesses
+	if s.Won {
+		return len(s.Guesses)
 	}
 
-	extra := 1
-	if s.Finished() {
-		extra = 0
-	}
-
-	return max(MaxGuesses, len(s.Guesses)+extra)
+	return len(s.Guesses) + 1
 }
 
 // Saved is a game as the browser keeps it, under "keyfordle_<date>". The
 // field names are upstream's GameState, so games saved by the React page
-// still load. TargetCard is set only once the page shows the card.
+// still load. TargetCard is set only after a win. An old save can have the
+// fields continued and revealed: they have no use now.
 type Saved struct {
 	Date         string      `json:"date"`
 	TargetCard   *cards.Card `json:"targetCard"`
@@ -130,8 +102,6 @@ type Saved struct {
 	GameWon      bool        `json:"gameWon"`
 	GameFinished bool        `json:"gameFinished"`
 	PlayerRank   int         `json:"playerRank,omitempty"`
-	Continued    bool        `json:"continued,omitempty"`
-	Revealed     bool        `json:"revealed,omitempty"`
 }
 
 // Save returns the game as the browser keeps it.
@@ -140,17 +110,15 @@ func (s *State) Save(date string, target cards.Card, rank int) Saved {
 		Date:         date,
 		Guesses:      s.Guesses,
 		GameWon:      s.Won,
-		GameFinished: s.Finished(),
+		GameFinished: s.Won,
 		PlayerRank:   rank,
-		Continued:    s.Continued,
-		Revealed:     s.Revealed,
 	}
 
 	if out.Guesses == nil {
 		out.Guesses = []Guess{}
 	}
 
-	if s.Shown() {
+	if s.Won {
 		out.TargetCard = &target
 	}
 
@@ -173,24 +141,15 @@ func shareSquare(match string) string {
 // ShareText is the text that Share Result copies, as upstream wrote it.
 func (s *State) ShareText(date time.Time, rank int) string {
 	n := len(s.Guesses)
-	over := n > MaxGuesses
-
-	result, face := "Failed", "😔"
-	if s.Won {
-		result, face = "Solved", "🎉"
-		if over {
-			result = "Solved after continuing"
-		}
-	}
 
 	var b strings.Builder
 
-	b.WriteString("KeyFordle " + date.Format("January 2, 2006") + " " + result + " " + face + "\n")
+	b.WriteString("KeyFordle " + date.Format("January 2, 2006") + " Solved 🎉\n")
 
-	if over {
-		b.WriteString(strconv.Itoa(n) + " guesses (" + strconv.Itoa(MaxGuesses) + " allowed)\n")
+	if n == 1 {
+		b.WriteString("1 guess\n")
 	} else {
-		b.WriteString(strconv.Itoa(n) + "/" + strconv.Itoa(MaxGuesses) + " guesses\n")
+		b.WriteString(strconv.Itoa(n) + " guesses\n")
 	}
 
 	if rank > 0 {

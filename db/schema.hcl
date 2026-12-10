@@ -23,6 +23,9 @@ table "days" {
     default = 0
   }
 
+  // The columns wins and losses are not in use. A game ends only with a win,
+  // so games_played counts the solved games. Drop the two columns by hand,
+  // then remove them here.
   column "wins" {
     type    = integer
     null    = false
@@ -59,10 +62,6 @@ table "days" {
   }
 
   check "days_counts_non_negative" {
-    expr = "games_played >= 0 AND wins >= 0 AND losses >= 0 AND total_guesses >= 0"
-  }
-
-  check "days_outcomes_add_up" {
-    expr = "wins + losses = games_played"
+    expr = "games_played >= 0 AND total_guesses >= 0"
   }
 }

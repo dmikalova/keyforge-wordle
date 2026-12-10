@@ -195,62 +195,48 @@ func TestReplay(t *testing.T) {
 	p := testPool(t)
 	target, _ := p.ByName("Target")
 
-	st := Replay(p, target, []string{"A1", "nope", "A1", "Target", "A2"}, true, true)
-	if len(st.Guesses) != 2 || !st.Won || st.Continued || st.Revealed || !st.Finished() ||
-		!st.Shown() {
+	st := Replay(p, target, []string{"A1", "nope", "A1", "Target", "A2"})
+	if len(st.Guesses) != 2 || !st.Won || !st.Finished() || st.Rows() != 2 {
 		t.Errorf("a win = %+v", st)
 	}
 
-	// Continue and Show answer count only after six misses.
-	early := Replay(p, target, []string{"A1"}, true, true)
-	if early.Continued || early.Revealed || early.Finished() {
-		t.Errorf("an early continue = %+v", early)
+	if err := st.Apply(p, target, "A3"); err != ErrOver {
+		t.Errorf("a guess after the win = %v, want ErrOver", err)
 	}
 
-	six := []string{"A1", "A2", "A3", "A4", "A5", "A6"}
+	// A game has no limit: after seven misses the player still guesses, and
+	// the page has one empty row for the next guess.
+	seven := []string{"A1", "A2", "A3", "A4", "A5", "A6", "A7"}
 
-	lost := Replay(p, target, six, false, false)
-	if !lost.Finished() || !lost.OutOfGuesses() || lost.Shown() || lost.Rows() != MaxGuesses {
-		t.Errorf("six misses = %+v", lost)
+	open := Replay(p, target, seven)
+	if open.Finished() || open.Rows() != 8 {
+		t.Errorf("seven misses: finished %v rows %d", open.Finished(), open.Rows())
 	}
 
-	if err := lost.Apply(p, target, "A7"); err != ErrOver {
-		t.Errorf("a guess after six misses = %v, want ErrOver", err)
+	if fresh := Replay(p, target, nil); fresh.Rows() != 1 {
+		t.Errorf("a new game has %d rows, want 1", fresh.Rows())
 	}
 
-	cont := Replay(p, target, six, true, false)
-	if cont.Finished() || cont.Rows() != 7 {
-		t.Errorf("continued: finished %v rows %d", cont.Finished(), cont.Rows())
-	}
-
-	if err := cont.Apply(p, target, "A1"); err != ErrRepeat {
+	if err := open.Apply(p, target, "A1"); err != ErrRepeat {
 		t.Errorf("a repeat = %v, want ErrRepeat", err)
 	}
 
-	if err := cont.Apply(p, target, "Bogus"); err != ErrUnknownCard {
+	if err := open.Apply(p, target, "Bogus"); err != ErrUnknownCard {
 		t.Errorf("an unknown card = %v, want ErrUnknownCard", err)
 	}
 
-	if err := cont.Apply(p, target, "Target"); err != nil || !cont.Won || cont.Rows() != 7 {
-		t.Errorf("a late win = %v %+v", err, cont)
+	if s := open.Save("2026-11-26", target, 3); s.TargetCard != nil || s.GameFinished ||
+		s.PlayerRank != 3 {
+		t.Errorf("an open game saves the card before the win: %+v", s)
 	}
 
-	shown := Replay(p, target, six, false, true)
-	if !shown.Finished() || !shown.Shown() || shown.OutOfGuesses() {
-		t.Errorf("shown = %+v", shown)
+	if err := open.Apply(p, target, "Target"); err != nil || !open.Won || open.Rows() != 8 {
+		t.Errorf("a late win = %v %+v", err, open)
 	}
 
-	if s := shown.Save(
-		"2026-11-26",
-		target,
-		0,
-	); s.TargetCard == nil || !s.GameFinished ||
-		s.GameWon {
-		t.Errorf("a shown game saves %+v", s)
-	}
-
-	if s := lost.Save("2026-11-26", target, 3); s.TargetCard != nil || s.PlayerRank != 3 {
-		t.Errorf("a lost game saves the card before it is shown: %+v", s)
+	if s := open.Save("2026-11-26", target, 0); s.TargetCard == nil || !s.GameFinished ||
+		!s.GameWon {
+		t.Errorf("a won game saves %+v", s)
 	}
 }
 
@@ -259,9 +245,9 @@ func TestShareText(t *testing.T) {
 	target, _ := p.ByName("Target")
 	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
 
-	won := Replay(p, target, []string{"A1", "Target"}, false, false)
+	won := Replay(p, target, []string{"A1", "Target"})
 
-	want := "KeyFordle November 26, 2026 Solved 🎉\n2/6 guesses\nI was the 3rd to finish!\n\n" +
+	want := "KeyFordle November 26, 2026 Solved 🎉\n2 guesses\nI was the 3rd to finish!\n\n" +
 		"🟩🟩🟩🟩🟩🟩🟩\n🟩🟩🟩🟩🟩🟩🟩\n\nPlay at: https://keyfordle.keyforge.cards"
 	if got := won.ShareText(day, 3); got != want {
 		t.Errorf("share = %q, want %q", got, want)
@@ -272,23 +258,17 @@ func TestShareText(t *testing.T) {
 		t.Errorf("grid = %q", got)
 	}
 
-	late := Replay(p, target, []string{"A1", "A2", "A3", "A4", "A5", "A6", "Target"}, true, false)
-	if got := late.ShareText(
-		day,
-		0,
-	); !strings.Contains(
-		got,
-		"Solved after continuing 🎉\n7 guesses (6 allowed)\n\n",
-	) {
+	first := Replay(p, target, []string{"Target"})
+	if got := first.ShareText(day, 0); !strings.Contains(got, "Solved 🎉\n1 guess\n\n") {
+		t.Errorf("a first-guess win shares %q", got)
+	}
+
+	late := Replay(p, target, []string{"A1", "A2", "A3", "A4", "A5", "A6", "Target"})
+	if got := late.ShareText(day, 0); !strings.Contains(got, "Solved 🎉\n7 guesses\n\n") {
 		t.Errorf("a late win shares %q", got)
 	}
 
-	lost := Replay(p, target, []string{"A1", "A2", "A3", "A4", "A5", "A6"}, false, true)
-	if got := lost.ShareText(day, 0); !strings.Contains(got, "Failed 😔\n6/6 guesses\n") {
-		t.Errorf("a loss shares %q", got)
-	}
-
-	for _, s := range []State{won, late, lost} {
+	for _, s := range []State{won, first, late} {
 		grid := s.ShareGrid()
 		if strings.Count(grid, "\n") != len(s.Guesses)-1 ||
 			!strings.Contains(s.ShareText(day, 0), "\n\n"+grid+"\n\nPlay at:") {
@@ -303,10 +283,9 @@ func TestPlayedStatus(t *testing.T) {
 		want string
 	}{
 		{Played{Guesses: 3, Won: true}, StatusWon},
-		{Played{Guesses: 6}, StatusLost},
+		{Played{Guesses: 8, Won: true}, StatusWon},
+		{Played{Guesses: 6}, StatusPlaying},
 		{Played{Guesses: 2}, StatusPlaying},
-		// A find after continuing counts as lost.
-		{Played{Guesses: 8, Won: true}, StatusLost},
 		{Played{}, ""},
 	}
 
@@ -323,38 +302,36 @@ func TestStats(t *testing.T) {
 		{"2026-11-21", 3, true},
 		{"2026-11-22", 3, true},
 		{"2026-11-23", 6, false},
-		{"2026-11-24", 4, true},
+		{"2026-11-24", 8, true},
 		{"2026-11-25", 1, true},
 		{"2026-11-26", 2, false},
 	}, "2026-11-26")
 
-	if stats.Played != 6 || stats.Wins != 5 || stats.MaxStreak != 3 {
+	if stats.Solved != 5 || stats.MaxStreak != 3 {
 		t.Errorf("stats = %+v", stats)
 	}
 
-	// Today is not finished, so the streak runs back from yesterday.
+	// Today is not solved, so the streak runs back from yesterday.
 	if stats.CurrentStreak != 2 {
 		t.Errorf("current streak = %d, want 2", stats.CurrentStreak)
 	}
 
-	if want := [MaxGuesses]int{1, 1, 2, 1, 0, 0}; stats.Distribution != want {
+	// The distribution grows past MinBars for a long win.
+	if want := []int{1, 1, 2, 0, 0, 0, 0, 1}; !slices.Equal(stats.Distribution, want) {
 		t.Errorf("distribution = %v, want %v", stats.Distribution, want)
 	}
 
-	ended := Stats([]Played{{"2026-11-25", 2, true}, {"2026-11-26", 6, false}}, "2026-11-26")
-	if ended.CurrentStreak != 0 || ended.MaxStreak != 1 {
-		t.Errorf("a finished today ends the streak: %+v", ended)
+	solved := Stats([]Played{{"2026-11-25", 2, true}, {"2026-11-26", 3, true}}, "2026-11-26")
+	if solved.CurrentStreak != 2 || solved.MaxStreak != 2 {
+		t.Errorf("a solved today counts in the streak: %+v", solved)
 	}
 
-	if none := Stats(
-		nil,
-		"2026-11-26",
-	); none.Played != 0 || none.WinRate != 0 ||
-		none.MaxStreak != 0 {
+	if none := Stats(nil, "2026-11-26"); none.Solved != 0 || none.MaxStreak != 0 ||
+		len(none.Distribution) != MinBars {
 		t.Errorf("no games = %+v", none)
 	}
 
-	if bad := Stats([]Played{{"yesterday", 2, true}}, "2026-11-26"); bad.Played != 0 {
+	if bad := Stats([]Played{{"yesterday", 2, true}}, "2026-11-26"); bad.Solved != 0 {
 		t.Errorf("a bad date counts: %+v", bad)
 	}
 }

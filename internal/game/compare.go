@@ -12,10 +12,6 @@ import (
 	"github.com/dmikalova/keyforge-wordle/internal/cards"
 )
 
-// MaxGuesses is the number of guesses a player has before the game counts as
-// lost.
-const MaxGuesses = 6
-
 // The results of one comparison. The JSON values are upstream's, because the
 // browser keeps them in saved games.
 const (

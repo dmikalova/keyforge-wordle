@@ -4,7 +4,6 @@
 // game that the day's totals already count. The server checks each guess, so
 // this file never knows the day's card before the game ends.
 (() => {
-  const maxGuesses = 6;
   const gameKey = (date) => "keyfordle_" + date;
   const doneKey = (date) => "keyfordle_completed_" + date;
   const savedGame = /^keyfordle_(\d{4}-\d{2}-\d{2})$/;
@@ -32,17 +31,14 @@
     }
   };
 
-  // statusOf classifies a saved game. A card found after Continue? counts as
-  // missed, as it does on the server.
+  // statusOf classifies a saved game. A game has no limit on its guesses, so
+  // it is won or still going.
   const statusOf = (s) => {
     const n = s && Array.isArray(s.guesses) ? s.guesses.length : 0;
     if (n === 0) {
       return "";
     }
-    if (s.gameWon && n <= maxGuesses) {
-      return "won";
-    }
-    return n >= maxGuesses ? "lost" : "playing";
+    return s.gameWon ? "won" : "playing";
   };
 
   const keyfordle = {
@@ -55,8 +51,6 @@
         guesses: names,
         pick: "",
         query: "",
-        continued: s ? Boolean(s.continued) : false,
-        revealed: s ? Boolean(s.revealed) : false,
         recorded: counted(date),
         rank: s && Number.isInteger(s.playerRank) ? s.playerRank : 0,
         played: [],
@@ -85,7 +79,7 @@
       globalThis.mklvCalendar?.refresh?.();
     },
 
-    // status is "won", "lost" or "playing" for a saved game, or "".
+    // status is "won" or "playing" for a saved game, or "".
     status(date) {
       return statusOf(read(date));
     },

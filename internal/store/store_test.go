@@ -112,7 +112,7 @@ func TestRecordFinishCountsEveryGame(t *testing.T) {
 
 	const date = "1999-01-02"
 
-	if _, err := s.RecordFinish(ctx, "1999-01-03", true, 1); !errors.Is(err, store.ErrNoDay) {
+	if _, err := s.RecordFinish(ctx, "1999-01-03", 1); !errors.Is(err, store.ErrNoDay) {
 		t.Fatalf("RecordFinish on an unclaimed day = %v, want ErrNoDay", err)
 	}
 
@@ -127,9 +127,9 @@ func TestRecordFinishCountsEveryGame(t *testing.T) {
 
 	var wg sync.WaitGroup
 
-	for i := range 10 {
+	for range 10 {
 		wg.Go(func() {
-			if _, err := s.RecordFinish(ctx, date, i%2 == 0, 3); err != nil {
+			if _, err := s.RecordFinish(ctx, date, 3); err != nil {
 				t.Errorf("RecordFinish: %v", err)
 			}
 		})
@@ -143,7 +143,6 @@ func TestRecordFinishCountsEveryGame(t *testing.T) {
 	}
 
 	if after.GamesPlayed-before.GamesPlayed != 10 ||
-		after.Wins-before.Wins != 5 ||
 		after.TotalGuesses-before.TotalGuesses != 30 {
 		t.Fatalf("before %+v after %+v: lost a count", before, after)
 	}
@@ -165,7 +164,7 @@ func TestPopularDaysOrdersByPlays(t *testing.T) {
 		}
 
 		for range plays {
-			if _, err := s.RecordFinish(ctx, date, true, 2); err != nil {
+			if _, err := s.RecordFinish(ctx, date, 2); err != nil {
 				t.Fatal(err)
 			}
 		}

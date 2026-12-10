@@ -85,7 +85,6 @@ func (f *fakeStore) Day(_ context.Context, date string) (store.Day, error) {
 func (f *fakeStore) RecordFinish(
 	_ context.Context,
 	date string,
-	won bool,
 	guesses int,
 ) (store.Day, error) {
 	f.mu.Lock()
@@ -98,12 +97,6 @@ func (f *fakeStore) RecordFinish(
 
 	d.GamesPlayed++
 	d.TotalGuesses += guesses
-
-	if won {
-		d.Wins++
-	} else {
-		d.Losses++
-	}
 
 	return *d, nil
 }
@@ -227,13 +220,11 @@ func send(t *testing.T, h http.Handler, path string, signals any) *httptest.Resp
 
 // guess is the signals of one guess.
 type guess struct {
-	Date      string   `json:"date"`
-	Guesses   []string `json:"guesses"`
-	Pick      string   `json:"pick"`
-	Continued bool     `json:"continued"`
-	Revealed  bool     `json:"revealed"`
-	Recorded  bool     `json:"recorded"`
-	Rank      int      `json:"rank"`
+	Date     string   `json:"date"`
+	Guesses  []string `json:"guesses"`
+	Pick     string   `json:"pick"`
+	Recorded bool     `json:"recorded"`
+	Rank     int      `json:"rank"`
 }
 
 // filledRows counts the guess rows with a card.
@@ -277,7 +268,7 @@ func TestPage(t *testing.T) {
 	answer := st.days["2026-11-25"].CardName
 
 	if rec.Code != http.StatusOK || !strings.Contains(body, `data-today="2026-11-25"`) ||
-		strings.Count(body, `class="row empty"`) != 6 {
+		strings.Count(body, `class="row empty"`) != 1 {
 		t.Fatalf("GET / = %d", rec.Code)
 	}
 
@@ -433,7 +424,7 @@ func TestGuessWin(t *testing.T) {
 	body = rec.Body.String()
 
 	for _, want := range []string{
-		"Congratulations! You found it!", "Guessed in 2/6 tries", `"recorded":true`,
+		"Congratulations! You found it!", "Found in 2 guesses", `"recorded":true`,
 		`"rank":1`, "Today&#39;s Statistics", `"gameWon":true`, "I was the 1st to finish!",
 	} {
 		if !strings.Contains(body, want) {
@@ -441,7 +432,7 @@ func TestGuessWin(t *testing.T) {
 		}
 	}
 
-	if d := st.days["2026-11-25"]; d.GamesPlayed != 1 || d.Wins != 1 || d.TotalGuesses != 2 {
+	if d := st.days["2026-11-25"]; d.GamesPlayed != 1 || d.TotalGuesses != 2 {
 		t.Errorf("the totals after a win = %+v", d)
 	}
 
@@ -477,64 +468,39 @@ func TestGuessWin(t *testing.T) {
 	}
 }
 
-// TestGuessLoss plays a past day: six misses, Continue, a seventh miss, then
-// Show answer.
-func TestGuessLoss(t *testing.T) {
+// TestGuessNoLimit plays a past day: seven misses do not end the game, and a
+// win after them counts once.
+func TestGuessNoLimit(t *testing.T) {
 	st := newFakeStore()
 	h := newServer(t, st)
 	answer := answerOf(t, h, st, "2019-06-01")
 	misses := missesFor(answer)
 
-	rec := send(t, h, "/guess", guess{Date: "2019-06-01", Guesses: misses[:5], Pick: misses[5]})
+	rec := send(t, h, "/guess", guess{Date: "2019-06-01", Guesses: misses[:6], Pick: misses[6]})
 	body := rec.Body.String()
 
-	if !strings.Contains(body, "Out of guesses after 6 tries.") || strings.Contains(body, answer) ||
-		!strings.Contains(body, `"recorded":true`) {
-		t.Errorf("six misses = %s", body)
+	if len(filledRows.FindAllString(body, -1)) != 7 || len(allRows.FindAllString(body, -1)) != 8 ||
+		strings.Contains(body, answer) || !strings.Contains(body, `"recorded":false`) {
+		t.Errorf("seven misses = %s", body)
 	}
 
-	if d := st.days["2019-06-01"]; d.GamesPlayed != 1 || d.Losses != 1 || d.TotalGuesses != 6 {
-		t.Errorf("the totals after a loss = %+v", d)
-	}
-
-	rec = send(
-		t,
-		h,
-		"/guess",
-		guess{Date: "2019-06-01", Guesses: misses[:6], Continued: true, Recorded: true},
-	)
-	if body := rec.Body.String(); len(allRows.FindAllString(body, -1)) != 7 ||
-		!strings.Contains(body, "Still guessing.") {
-		t.Errorf("Continue = %s", body)
-	}
-
-	rec = send(t, h, "/guess", guess{
-		Date: "2019-06-01", Guesses: misses[:6], Pick: misses[6], Continued: true, Recorded: true,
-	})
-	if body := rec.Body.String(); len(filledRows.FindAllString(body, -1)) != 7 ||
-		strings.Contains(body, answer) {
-		t.Errorf("a seventh miss = %s", body)
-	}
-
-	if st.days["2019-06-01"].GamesPlayed != 1 {
-		t.Errorf("a miss after the loss counted: %+v", st.days["2019-06-01"])
-	}
-
-	rec = send(t, h, "/guess", guess{
-		Date: "2019-06-01", Guesses: misses[:7], Continued: true, Revealed: true, Recorded: true,
-	})
-	body = rec.Body.String()
-
-	for _, want := range []string{"Better luck tomorrow!", answer, "You used 7 guesses", "Failed"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("Show answer lacks %q: %s", want, body)
+	for _, gone := range []string{"Out of guesses", "Continue?", "Show answer", "Better luck"} {
+		if strings.Contains(body, gone) {
+			t.Errorf("seven misses show %q", gone)
 		}
 	}
 
-	// Show answer before six misses does nothing.
-	rec = send(t, h, "/guess", guess{Date: "2019-06-01", Guesses: misses[:1], Revealed: true})
-	if bytes.Contains(rec.Body.Bytes(), []byte(answer)) {
-		t.Errorf("an early Show answer shows the card: %s", rec.Body.String())
+	if d := st.days["2019-06-01"]; d.GamesPlayed != 0 {
+		t.Errorf("misses counted: %+v", d)
+	}
+
+	rec = send(t, h, "/guess", guess{Date: "2019-06-01", Guesses: misses[:7], Pick: answer})
+	if body := rec.Body.String(); !strings.Contains(body, "Found in 8 guesses") {
+		t.Errorf("a win after seven misses = %s", body)
+	}
+
+	if d := st.days["2019-06-01"]; d.GamesPlayed != 1 || d.TotalGuesses != 8 {
+		t.Errorf("the totals after a late win = %+v", d)
 	}
 }
 
@@ -612,13 +578,14 @@ func TestPlayerStatsAndRandomDay(t *testing.T) {
 	played := []map[string]any{
 		{"date": "2026-11-24", "guesses": 2, "won": true},
 		{"date": "2026-11-25", "guesses": 6, "won": false},
+		{"date": "2026-11-23", "guesses": 4, "won": true},
 	}
 
 	rec := send(t, h, "/stats", map[string]any{"date": "2026-11-24", "played": played})
 	body := rec.Body.String()
 
 	for _, want := range []string{
-		"Guesses per win", `<dd>2</dd><dt>Played</dt>`, `<dd>50</dd><dt>Win %</dt>`,
+		"Guesses per win", `<dd>2</dd><dt>Solved</dt>`,
 		"bar mark", `mklvUI.open("mystats")`, `"played":[]`,
 	} {
 		if !strings.Contains(body, want) {

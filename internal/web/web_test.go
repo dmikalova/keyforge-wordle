@@ -75,10 +75,10 @@ func TestGameView(t *testing.T) {
 
 	target, _ := pool.ByName("Card B")
 
-	st := game.Replay(pool, target, []string{"Card A"}, false, false)
+	st := game.Replay(pool, target, []string{"Card A"})
 
 	v := NewGameView(&st, target, day("2026-11-25"), 0, true)
-	if len(v.Rows) != game.MaxGuesses || !v.Rows[0].Fresh || !v.Rows[1].Empty || v.Answer != "" {
+	if len(v.Rows) != 2 || !v.Rows[0].Fresh || !v.Rows[1].Empty || v.Answer != "" {
 		t.Errorf("one miss = %+v", v)
 	}
 
@@ -86,10 +86,10 @@ func TestGameView(t *testing.T) {
 		t.Errorf("a space = %+v", l)
 	}
 
-	st = game.Replay(pool, target, []string{"Card A", "Card B"}, false, false)
+	st = game.Replay(pool, target, []string{"Card A", "Card B"})
 
 	v = NewGameView(&st, target, day("2026-11-25"), 2, false)
-	if v.Answer != "Card B" || v.Tries() != "Guessed in 2/6 tries" ||
+	if v.Answer != "Card B" || v.Tries() != "Found in 2 guesses" ||
 		!strings.Contains(v.Share, "2nd") || v.Grid == "" || !strings.Contains(v.Share, v.Grid) {
 		t.Errorf("a win = %+v", v)
 	}
@@ -97,13 +97,12 @@ func TestGameView(t *testing.T) {
 
 func TestStatsBars(t *testing.T) {
 	v := StatsView{
-		Stats:     game.PlayerStats{Distribution: [game.MaxGuesses]int{1, 4, 2}, WinRate: 66.6},
+		Stats:     game.PlayerStats{Distribution: []int{1, 4, 2}},
 		Highlight: 2,
 	}
 
 	bars := v.Bars()
-	if bars[1].Width != "width: 100%" || !bars[1].Mark || bars[0].Width != "width: 25%" ||
-		v.WinPercent() != 67 {
+	if bars[1].Width != "width: 100%" || !bars[1].Mark || bars[0].Width != "width: 25%" {
 		t.Errorf("bars = %+v", bars)
 	}
 }
@@ -118,8 +117,8 @@ func TestResultView(t *testing.T) {
 }
 
 func TestNewDayStats(t *testing.T) {
-	s := NewDayStats("2026-11-25", true, 4, 3, 1, 10)
-	if s.WinRate != "75.0%" || s.AvgGuesses != "2.5" || s.Title() != "Today's Statistics" {
+	s := NewDayStats("2026-11-25", true, 4, 10)
+	if s.AvgGuesses != "2.5" || s.Title() != "Today's Statistics" {
 		t.Errorf("stats = %+v", s)
 	}
 }

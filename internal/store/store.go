@@ -24,13 +24,12 @@ type Store struct {
 	pool *pgxpool.Pool
 }
 
-// Day is one day's card and its finished-game totals.
+// Day is one day's card and its totals. GamesPlayed counts the solved games:
+// a game ends only with a win.
 type Day struct {
 	Date         time.Time
 	CardName     string
 	GamesPlayed  int
-	Wins         int
-	Losses       int
 	TotalGuesses int
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
@@ -72,7 +71,7 @@ func Open(ctx context.Context, databaseURL string) (*Store, error) {
 func (s *Store) Close() { s.pool.Close() }
 
 // dayColumns is the column list every query that returns a Day selects.
-const dayColumns = `date, card_name, games_played, wins, losses, total_guesses, created_at, updated_at`
+const dayColumns = `date, card_name, games_played, total_guesses, created_at, updated_at`
 
 // ClaimDay returns the card stored for date. When the day has no row yet, it
 // stores one of candidates first: the first that no other day holds, or, when
@@ -150,21 +149,19 @@ func (s *Store) Day(ctx context.Context, date string) (Day, error) {
 	return d, nil
 }
 
-// RecordFinish counts one finished game against date and returns the new
+// RecordFinish counts one solved game against date and returns the new
 // totals. The returned GamesPlayed is the player's finishing rank. The day must
 // already have a row; claim it first.
-func (s *Store) RecordFinish(ctx context.Context, date string, won bool, guesses int) (Day, error) {
+func (s *Store) RecordFinish(ctx context.Context, date string, guesses int) (Day, error) {
 	query := `
 		UPDATE keyforge_wordle.days SET
 			games_played  = games_played + 1,
-			wins          = wins + CASE WHEN $2::boolean THEN 1 ELSE 0 END,
-			losses        = losses + CASE WHEN $2::boolean THEN 0 ELSE 1 END,
-			total_guesses = total_guesses + $3::integer,
+			total_guesses = total_guesses + $2::integer,
 			updated_at    = now()
 		WHERE date = $1::date
 		RETURNING ` + dayColumns
 
-	d, err := scanDay(s.pool.QueryRow(ctx, query, date, won, guesses))
+	d, err := scanDay(s.pool.QueryRow(ctx, query, date, guesses))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Day{}, ErrNoDay
 	}
@@ -215,8 +212,6 @@ func scanDay(row pgx.Row) (Day, error) {
 		&d.Date,
 		&d.CardName,
 		&d.GamesPlayed,
-		&d.Wins,
-		&d.Losses,
 		&d.TotalGuesses,
 		&d.CreatedAt,
 		&d.UpdatedAt,

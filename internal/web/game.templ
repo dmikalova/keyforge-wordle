@@ -21,7 +21,7 @@ templ GamePage(v PageView) {
 		>
 			<div class="intro">
 				<h1 class="heading">KeyFordle</h1>
-				<p>Guess the KeyForge card of the day! You have { strconv.Itoa(game.MaxGuesses) } tries.</p>
+				<p>Guess the KeyForge card of the day!</p>
 			</div>
 			<p class="day-line">{ v.DayLine() }</p>
 			if len(v.Popular) > 0 {
@@ -48,16 +48,13 @@ templ GamePage(v PageView) {
 	}
 }
 
-// Stats are the totals of the day's finished games. They show once a game
-// is finished.
+// Stats are the totals of the day's solved games. They show once a player
+// solves the day.
 templ Stats(s DayStats) {
 	<section id="day-stats" class="day-stats" hidden?={ s.GamesPlayed == 0 }>
 		<h2>{ s.Title() }</h2>
 		<dl>
-			<div><dd>{ strconv.Itoa(s.GamesPlayed) }</dd><dt>Games Played</dt></div>
-			<div><dd class="won">{ strconv.Itoa(s.Wins) }</dd><dt>Wins</dt></div>
-			<div><dd class="lost">{ strconv.Itoa(s.Losses) }</dd><dt>Losses</dt></div>
-			<div><dd class="rate">{ s.WinRate }</dd><dt>Win Rate</dt></div>
+			<div><dd>{ strconv.Itoa(s.GamesPlayed) }</dd><dt>Players solved it</dt></div>
 			<div><dd class="avg">{ s.AvgGuesses }</dd><dt>Avg Guesses</dt></div>
 		</dl>
 	</section>
@@ -133,24 +130,9 @@ templ Game(g GameView) {
 		if g.Message != "" {
 			<p class="message" role="status">{ g.Message }</p>
 		}
-		if g.OutOfGuesses {
-			<div class="out">
-				if g.Continued {
-					<span>Still guessing. Your result counts as a miss.</span>
-				} else {
-					<span>Out of guesses after { strconv.Itoa(game.MaxGuesses) } tries.</span>
-					<button type="button" class="primary" data-on:click="$continued = true; @post('/guess')">Continue?</button>
-				}
-				<button type="button" data-on:click="$revealed = true; @post('/guess')">Show answer</button>
-			</div>
-		}
-		if g.Shown {
-			<div class={ "result-box", templ.KV("won", g.Won), templ.KV("lost", !g.Won) }>
-				if g.Won {
-					<p class="result-title">Congratulations! You found it!</p>
-				} else {
-					<p class="result-title">Better luck tomorrow!</p>
-				}
+		if g.Won {
+			<div class="result-box won">
+				<p class="result-title">Congratulations! You found it!</p>
 				<p data-mk-peek-group>
 					The card was:
 					if g.AnswerCard != nil {
@@ -216,8 +198,7 @@ templ row(r RowView, i int) {
 templ StatsBody(v StatsView) {
 	<div id="mystats-body" class="mk-dialog-body">
 		<dl class="my-numbers">
-			<div><dd>{ strconv.Itoa(v.Stats.Played) }</dd><dt>Played</dt></div>
-			<div><dd>{ strconv.Itoa(v.WinPercent()) }</dd><dt>Win %</dt></div>
+			<div><dd>{ strconv.Itoa(v.Stats.Solved) }</dd><dt>Solved</dt></div>
 			<div><dd>{ strconv.Itoa(v.Stats.CurrentStreak) }</dd><dt>Current streak</dt></div>
 			<div><dd>{ strconv.Itoa(v.Stats.MaxStreak) }</dd><dt>Max streak</dt></div>
 		</dl>
@@ -232,7 +213,7 @@ templ StatsBody(v StatsView) {
 				</div>
 			}
 		</div>
-		<p class="fine">Saved in this browser. A day found after Continue? counts as missed.</p>
+		<p class="fine">Saved in this browser.</p>
 	</div>
 }
 

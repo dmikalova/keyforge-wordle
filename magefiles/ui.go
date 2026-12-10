@@ -24,7 +24,7 @@ type UI mg.Namespace
 // Check builds the site, starts it on a free port against the Postgres in
 // KEYFORDLE_TEST_DATABASE_URL (with db/schema.hcl applied), and runs the
 // uicheck module in headless Chrome at a desk width and a phone width. It
-// plays a won game and a lost game. The screenshots go to tmp/ui. It needs
+// plays a short game and a long game. The screenshots go to tmp/ui. It needs
 // Chrome and a database, so it is not part of ci:check.
 func (UI) Check() error {
 	db := os.Getenv("KEYFORDLE_TEST_DATABASE_URL")

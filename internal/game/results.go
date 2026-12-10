@@ -8,12 +8,16 @@ import (
 // DateLayout is how a day is written: YYYY-MM-DD.
 const DateLayout = "2006-01-02"
 
-// The status of a day the player has played.
+// The status of a day the player has played. A game has no limit on its
+// guesses, so it is won or still going.
 const (
 	StatusWon     = "won"
-	StatusLost    = "lost"
 	StatusPlaying = "playing"
 )
+
+// MinBars is the smallest number of bars in the guess distribution, so that a
+// new player sees the usual guess counts.
+const MinBars = 6
 
 // Played is one saved game as the browser reports it: the day, the number of
 // guesses and whether a guess found the card.
@@ -23,16 +27,13 @@ type Played struct {
 	Won     bool   `json:"won"`
 }
 
-// Status classifies a saved game. A game with no guesses has no status. A
-// card found after Continue counts as lost, as it does on the server.
+// Status classifies a saved game. A game with no guesses has no status.
 func (p Played) Status() string {
 	switch {
 	case p.Guesses <= 0:
 		return ""
-	case p.Won && p.Guesses <= MaxGuesses:
+	case p.Won:
 		return StatusWon
-	case p.Guesses >= MaxGuesses:
-		return StatusLost
 	default:
 		return StatusPlaying
 	}
@@ -41,46 +42,42 @@ func (p Played) Status() string {
 // PlayerStats are the player's own results, from the games saved in the
 // browser.
 type PlayerStats struct {
-	Played        int
-	Wins          int
-	WinRate       float64
+	// Solved is the number of days that the player solved.
+	Solved        int
 	CurrentStreak int
 	MaxStreak     int
-	// Distribution[n-1] is the number of wins in n guesses.
-	Distribution [MaxGuesses]int
+	// Distribution[n-1] is the number of wins in n guesses. It has at least
+	// MinBars entries.
+	Distribution []int
 }
 
-// Stats sums the finished days. A streak is a run of won days in a row by
+// Stats sums the solved days. A streak is a run of solved days in a row by
 // date. The current streak ends today, or yesterday while today is not
-// finished.
+// solved.
 func Stats(results []Played, today string) PlayerStats {
-	var out PlayerStats
+	out := PlayerStats{Distribution: make([]int, MinBars)}
 
 	won := map[string]bool{}
-	finished := map[string]bool{}
 
 	for _, r := range results {
-		if _, err := time.Parse(DateLayout, r.Date); err != nil || finished[r.Date] {
+		if _, err := time.Parse(DateLayout, r.Date); err != nil || won[r.Date] {
 			continue
 		}
 
-		switch r.Status() {
-		case StatusWon:
-			won[r.Date] = true
-			out.Distribution[r.Guesses-1]++
-		case StatusLost:
-		default:
+		if r.Status() != StatusWon || r.Guesses > MaxReplay {
 			continue
 		}
 
-		finished[r.Date] = true
-		out.Played++
+		won[r.Date] = true
+
+		for len(out.Distribution) < r.Guesses {
+			out.Distribution = append(out.Distribution, 0)
+		}
+
+		out.Distribution[r.Guesses-1]++
 	}
 
-	out.Wins = len(won)
-	if out.Played > 0 {
-		out.WinRate = float64(out.Wins) / float64(out.Played) * 100
-	}
+	out.Solved = len(won)
 
 	for date := range won {
 		if won[addDays(date, -1)] {
@@ -96,7 +93,7 @@ func Stats(results []Played, today string) PlayerStats {
 	}
 
 	day := today
-	if !finished[today] {
+	if !won[today] {
 		day = addDays(today, -1)
 	}
 

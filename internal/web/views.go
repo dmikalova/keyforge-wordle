@@ -108,28 +108,23 @@ func DayURL(day, today time.Time) string {
 	return "/d/" + day.Format(game.DateLayout)
 }
 
-// DayStats are the totals of one day's finished games.
+// DayStats are the totals of one day's solved games.
 type DayStats struct {
 	ID          string
 	Today       bool
 	GamesPlayed int
-	Wins        int
-	Losses      int
-	WinRate     string
 	AvgGuesses  string
 }
 
 // NewDayStats returns the totals for the page.
-func NewDayStats(id string, today bool, played, wins, losses, guesses int) DayStats {
-	s := DayStats{ID: id, Today: today, GamesPlayed: played, Wins: wins, Losses: losses}
+func NewDayStats(id string, today bool, played, guesses int) DayStats {
+	s := DayStats{ID: id, Today: today, GamesPlayed: played}
 
-	rate, avg := 0.0, 0.0
+	avg := 0.0
 	if played > 0 {
-		rate = float64(wins) / float64(played) * 100
 		avg = float64(guesses) / float64(played)
 	}
 
-	s.WinRate = strconv.FormatFloat(rate, 'f', 1, 64) + "%"
 	s.AvgGuesses = strconv.FormatFloat(avg, 'f', 1, 64)
 
 	return s
@@ -152,18 +147,13 @@ type PopularDay struct {
 	Current bool
 }
 
-// GameView is the play area: the choice after six misses, the result and
-// the guess rows.
+// GameView is the play area: the result after a win and the guess rows.
 type GameView struct {
-	Rows         []RowView
-	OutOfGuesses bool
-	Continued    bool
-	Shown        bool
-	Won          bool
-	// Answer is the day's card, set only once the page shows it.
+	Rows []RowView
+	Won  bool
+	// Answer is the day's card, set only after a win.
 	Answer string
-	// AnswerCard is the card view of the day's card, set only once the page
-	// shows it.
+	// AnswerCard is the card view of the day's card, set only after a win.
 	AnswerCard *kfui.Card
 	Count      int
 	Share      string
@@ -176,19 +166,11 @@ type GameView struct {
 
 // Tries is the line under the result.
 func (g GameView) Tries() string {
-	if !g.Won {
-		return fmt.Sprintf("You used %d guesses", g.Count)
+	if g.Count == 1 {
+		return "Found in 1 guess"
 	}
 
-	if g.Count > game.MaxGuesses {
-		return fmt.Sprintf(
-			"Guessed in %d tries, after continuing past %d",
-			g.Count,
-			game.MaxGuesses,
-		)
-	}
-
-	return fmt.Sprintf("Guessed in %d/%d tries", g.Count, game.MaxGuesses)
+	return fmt.Sprintf("Found in %d guesses", g.Count)
 }
 
 // RowView is one guess row, or an empty row.
@@ -229,14 +211,11 @@ var cellLabels = []string{"House", "Type", "Rarity", "Set", "Amber", "Power", "A
 // guess is new in this response.
 func NewGameView(st *game.State, target cards.Card, day time.Time, rank int, fresh bool) GameView {
 	v := GameView{
-		OutOfGuesses: st.OutOfGuesses(),
-		Continued:    st.Continued,
-		Shown:        st.Shown(),
-		Won:          st.Won,
-		Count:        len(st.Guesses),
+		Won:   st.Won,
+		Count: len(st.Guesses),
 	}
 
-	if v.Shown {
+	if v.Won {
 		v.Answer = target.Name
 		ac := PeekCard(target)
 		v.AnswerCard = &ac
@@ -422,9 +401,6 @@ type BarView struct {
 	Width   string
 	Mark    bool
 }
-
-// WinPercent is the win rate, rounded.
-func (v StatsView) WinPercent() int { return int(v.Stats.WinRate + 0.5) }
 
 // stateExpr is the expression of the page's starting signals.
 func stateExpr(v PageView) string { return "keyfordle.state(" + js(v.ID()) + ")" }

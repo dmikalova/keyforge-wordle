@@ -65,7 +65,7 @@ const dateLayout = game.DateLayout
 type Store interface {
 	ClaimDay(ctx context.Context, date string, candidates []string) (string, error)
 	Day(ctx context.Context, date string) (store.Day, error)
-	RecordFinish(ctx context.Context, date string, won bool, guesses int) (store.Day, error)
+	RecordFinish(ctx context.Context, date string, guesses int) (store.Day, error)
 	PopularDays(ctx context.Context, limit int) ([]store.Day, error)
 }
 
@@ -316,10 +316,10 @@ func (s *Server) dayStats(ctx context.Context, day, today time.Time) web.DayStat
 			s.log.Error("day stats", "error", err)
 		}
 
-		return web.NewDayStats(id, day.Equal(today), 0, 0, 0, 0)
+		return web.NewDayStats(id, day.Equal(today), 0, 0)
 	}
 
-	return web.NewDayStats(id, day.Equal(today), d.GamesPlayed, d.Wins, d.Losses, d.TotalGuesses)
+	return web.NewDayStats(id, day.Equal(today), d.GamesPlayed, d.TotalGuesses)
 }
 
 // popular returns the most played days, up to today. A failure is logged, and
@@ -354,13 +354,11 @@ func (s *Server) popular(ctx context.Context, day, today time.Time) []web.Popula
 // guessSignals are the signals a guess sends: the day, the saved game and
 // the picked card.
 type guessSignals struct {
-	Date      string   `json:"date"`
-	Guesses   []string `json:"guesses"`
-	Pick      string   `json:"pick"`
-	Continued bool     `json:"continued"`
-	Revealed  bool     `json:"revealed"`
-	Recorded  bool     `json:"recorded"`
-	Rank      int      `json:"rank"`
+	Date     string   `json:"date"`
+	Guesses  []string `json:"guesses"`
+	Pick     string   `json:"pick"`
+	Recorded bool     `json:"recorded"`
+	Rank     int      `json:"rank"`
 }
 
 // guessMessages are the answers to a refused guess.
@@ -370,9 +368,9 @@ var guessMessages = map[error]string{
 }
 
 // handleGuess replays the saved game, adds the picked card, and answers with
-// the board. Without a pick it only replays, as on a page load, Continue and
-// Show answer. The day's totals count a game once, when the guess that ends
-// it comes and the browser has not counted it before.
+// the board. Without a pick it only replays, as on a page load. The day's
+// totals count a game once, when the winning guess comes and the browser has
+// not counted it before.
 func (s *Server) handleGuess(w http.ResponseWriter, r *http.Request) {
 	var in guessSignals
 
@@ -399,7 +397,7 @@ func (s *Server) handleGuess(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	st := game.Replay(s.pool, target, in.Guesses, in.Continued, in.Revealed)
+	st := game.Replay(s.pool, target, in.Guesses)
 	wasFinished := st.Finished()
 
 	var message string
@@ -416,14 +414,14 @@ func (s *Server) handleGuess(w http.ResponseWriter, r *http.Request) {
 	rank, recorded := in.Rank, in.Recorded
 
 	if fresh && !wasFinished && st.Finished() && !recorded {
-		d, err := s.store.RecordFinish(ctx, day.Format(dateLayout), st.Won, len(st.Guesses))
+		d, err := s.store.RecordFinish(ctx, day.Format(dateLayout), len(st.Guesses))
 		if err != nil {
 			s.log.Error("record a finished game", "error", err)
 		} else {
 			rank, recorded = d.GamesPlayed, true
 			s.patch(sse, web.Stats(web.NewDayStats(
 				day.Format(dateLayout), day.Equal(s.today(r)),
-				d.GamesPlayed, d.Wins, d.Losses, d.TotalGuesses,
+				d.GamesPlayed, d.TotalGuesses,
 			)))
 		}
 	}
@@ -442,8 +440,6 @@ func (s *Server) handleGuess(w http.ResponseWriter, r *http.Request) {
 		"pick":      "",
 		"recorded":  recorded,
 		"rank":      rank,
-		"continued": st.Continued,
-		"revealed":  st.Revealed,
 		"_save":     st.Save(day.Format(dateLayout), target, rank),
 		"_finished": st.Finished(),
 		"_open":     false,
@@ -587,10 +583,7 @@ const popularDaysLimit = 10
 type popularDay struct {
 	Date           string  `json:"date"`
 	GamesPlayed    int     `json:"games_played"`
-	Wins           int     `json:"wins"`
-	Losses         int     `json:"losses"`
 	TotalGuesses   int     `json:"total_guesses"`
-	WinRate        float64 `json:"win_rate"`
 	AverageGuesses float64 `json:"average_guesses"`
 }
 
@@ -610,13 +603,10 @@ func (s *Server) handlePopularDays(w http.ResponseWriter, r *http.Request) {
 		out[i] = popularDay{
 			Date:         d.Date.Format(dateLayout),
 			GamesPlayed:  d.GamesPlayed,
-			Wins:         d.Wins,
-			Losses:       d.Losses,
 			TotalGuesses: d.TotalGuesses,
 		}
 
 		if d.GamesPlayed > 0 {
-			out[i].WinRate = float64(d.Wins) / float64(d.GamesPlayed) * 100
 			out[i].AverageGuesses = float64(d.TotalGuesses) / float64(d.GamesPlayed)
 		}
 	}
