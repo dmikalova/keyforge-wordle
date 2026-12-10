@@ -123,6 +123,9 @@ func New(entries []Entry) (*Pool, error) {
 // Len is the number of cards in the pool.
 func (p *Pool) Len() int { return len(p.cards) }
 
+// At returns card i of the pool, in name order. i is in 0 to Len() - 1.
+func (p *Pool) At(i int) Card { return p.cards[i] }
+
 // ByName returns the card with exactly this name.
 func (p *Pool) ByName(name string) (Card, bool) {
 	i, ok := p.byName[name]

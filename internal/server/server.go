@@ -141,6 +141,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /d/{date}", s.handleDay)
 	mux.HandleFunc("POST /guess", s.handleGuess)
 	mux.HandleFunc("GET /search", s.handleSearch)
+	mux.HandleFunc("GET /ideas", s.handleIdeas)
 	// The month buttons of the calendar. The month depends on the tz cookie.
 	months := layout.MonthHandler(
 		func(r *http.Request) layout.CalendarHooks { return web.CalendarHooks(s.today(r)) },
@@ -360,6 +361,8 @@ type guessSignals struct {
 	Pick     string   `json:"pick"`
 	Recorded bool     `json:"recorded"`
 	Rank     int      `json:"rank"`
+	// Filter keeps the card ideas to the cards that fit the hints.
+	Filter bool `json:"filter"`
 }
 
 // guessMessages are the answers to a refused guess.
@@ -430,6 +433,7 @@ func (s *Server) handleGuess(w http.ResponseWriter, r *http.Request) {
 	gv := web.NewGameView(&st, target, day, rank, fresh)
 	gv.Message = message
 	s.patch(sse, web.Game(gv))
+	s.patchIdeas(sse, &st, in.Filter)
 
 	names := make([]string, len(st.Guesses))
 	for i, g := range st.Guesses {
@@ -482,6 +486,41 @@ func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.patch(datastar.NewSSE(w, r), web.Results(out))
+}
+
+// handleIdeas answers the card ideas under the search for the game in the
+// signals.
+func (s *Server) handleIdeas(w http.ResponseWriter, r *http.Request) {
+	var in guessSignals
+
+	if err := datastar.ReadSignals(r, &in); err != nil || len(in.Guesses) > game.MaxReplay {
+		http.Error(w, "bad request", http.StatusBadRequest)
+
+		return
+	}
+
+	day, err := s.dayOf(r, in.Date)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+
+		return
+	}
+
+	target, err := s.claimDay(r.Context(), day)
+	if err != nil {
+		s.fail(w, "claim the day for ideas", err)
+
+		return
+	}
+
+	st := game.Replay(s.pool, target, in.Guesses)
+	s.patchIdeas(datastar.NewSSE(w, r), &st, in.Filter)
+}
+
+// patchIdeas sends new random card ideas for st.
+func (s *Server) patchIdeas(sse *datastar.ServerSentEventGenerator, st *game.State, filter bool) {
+	cs := game.Ideas(s.pool, st, filter, game.IdeaCount, newRNG())
+	s.patch(sse, web.Ideas(web.NewIdeaViews(cs), len(cs) == 0 && !st.Won))
 }
 
 // playedSignals are the signals that Your stats and Random day send: the

@@ -362,6 +362,67 @@ main {
   border-radius: var(--radius);
 }
 
+/* The card ideas under the search */
+
+.ideas {
+  margin-bottom: 1.25rem;
+}
+
+.ideas-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.ideas-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.ideas-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.ideas-list {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.idea {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.idea:hover {
+  border-color: var(--primary);
+}
+
+.idea img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.ideas-none {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  text-align: center;
+}
+
 /* The game */
 
 .message {

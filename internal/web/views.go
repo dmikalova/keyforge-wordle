@@ -462,3 +462,19 @@ func PeekCard(c cards.Card) cardview.Card {
 
 // peekID is the element ID of the card view template of guess row i.
 func peekID(i int) string { return "peek-" + strconv.Itoa(i) }
+
+// IdeaView is one card idea under the search.
+type IdeaView struct {
+	Name  string
+	Image string
+}
+
+// NewIdeaViews returns the ideas of cs.
+func NewIdeaViews(cs []cards.Card) []IdeaView {
+	out := make([]IdeaView, len(cs))
+	for i, c := range cs {
+		out[i] = IdeaView{Name: c.Name, Image: c.Image}
+	}
+
+	return out
+}

@@ -21,6 +21,7 @@ import (
 	"github.com/dmikalova/mklv-ui/feedback"
 
 	"github.com/dmikalova/keyforge-wordle/internal/cards"
+	"github.com/dmikalova/keyforge-wordle/internal/game"
 	"github.com/dmikalova/keyforge-wordle/internal/server"
 	"github.com/dmikalova/keyforge-wordle/internal/store"
 )
@@ -402,7 +403,8 @@ func TestGuessWin(t *testing.T) {
 		t.Fatalf("a miss = %d %s", rec.Code, body)
 	}
 
-	if strings.Contains(body, answer) || !strings.Contains(body, `"targetCard":null`) {
+	if strings.Contains(withoutIdeas(body), answer) ||
+		!strings.Contains(body, `"targetCard":null`) {
 		t.Errorf("a miss shows the card %q: %s", answer, body)
 	}
 
@@ -480,7 +482,10 @@ func TestGuessNoLimit(t *testing.T) {
 	body := rec.Body.String()
 
 	if len(filledRows.FindAllString(body, -1)) != 7 || len(allRows.FindAllString(body, -1)) != 8 ||
-		strings.Contains(body, answer) || !strings.Contains(body, `"recorded":false`) {
+		strings.Contains(
+			withoutIdeas(body),
+			answer,
+		) || !strings.Contains(body, `"recorded":false`) {
 		t.Errorf("seven misses = %s", body)
 	}
 
@@ -963,5 +968,63 @@ func TestDayPreview(t *testing.T) {
 				w.Header().Get("Cache-Control"),
 			)
 		}
+	}
+}
+
+// withoutIdeas drops the patch of the card ideas from an answer. The ideas
+// are random cards, and the day's card can be one of them by chance.
+func withoutIdeas(body string) string {
+	lines := strings.Split(body, "\n")
+
+	return strings.Join(slices.DeleteFunc(lines, func(l string) bool {
+		return strings.Contains(l, `id="ideas"`)
+	}), "\n")
+}
+
+// ideaNames reads the card names of an ideas patch.
+var ideaNames = regexp.MustCompile(`class="idea" title="([^"]+)"`)
+
+func TestIdeas(t *testing.T) {
+	st := newFakeStore()
+	h := newServer(t, st)
+	answer := answerOf(t, h, st, "2019-06-01")
+	misses := missesFor(answer)
+
+	ideas := func(signals string) []string {
+		body := get(h, "/ideas?datastar="+url.QueryEscape(signals), "").Body.String()
+
+		var out []string
+		for _, m := range ideaNames.FindAllStringSubmatch(body, -1) {
+			out = append(out, m[1])
+		}
+
+		return out
+	}
+
+	all := ideas(`{"date":"2019-06-01","guesses":[]}`)
+	if len(all) != game.IdeaCount {
+		t.Fatalf("ideas = %v", all)
+	}
+
+	// With the filter, every idea fits the hints of the guesses, and no
+	// idea is a guessed card.
+	guesses := misses[:2]
+	signals, _ := json.Marshal(
+		map[string]any{"date": "2019-06-01", "guesses": guesses, "filter": true},
+	)
+
+	target, _ := testPool(t).ByName(answer)
+	replayed := game.Replay(testPool(t), target, guesses)
+
+	for _, name := range ideas(string(signals)) {
+		c, _ := testPool(t).ByName(name)
+		if slices.Contains(guesses, name) || !game.Fits(c, replayed.Guesses) {
+			t.Errorf("idea %q does not fit the hints", name)
+		}
+	}
+
+	won, _ := json.Marshal(map[string]any{"date": "2019-06-01", "guesses": []string{answer}})
+	if got := ideas(string(won)); len(got) != 0 {
+		t.Errorf("a won game has ideas: %v", got)
 	}
 }

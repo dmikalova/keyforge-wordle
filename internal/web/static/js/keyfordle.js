@@ -5,6 +5,16 @@
 // this file never knows the day's card before the game ends.
 (() => {
   const gameKey = (date) => "keyfordle_" + date;
+  // filterKey keeps the Filter cards choice of the card ideas. It is not a
+  // game key, so the list of saved games skips it.
+  const filterKey = "keyfordle-filter";
+  const readFilter = () => {
+    try {
+      return localStorage.getItem(filterKey) === "1";
+    } catch {
+      return false;
+    }
+  };
   const doneKey = (date) => "keyfordle_completed_" + date;
   const savedGame = /^keyfordle_(\d{4}-\d{2}-\d{2})$/;
   const missing = "/static/img/image-missing.svg";
@@ -54,12 +64,22 @@
         recorded: counted(date),
         rank: s && Number.isInteger(s.playerRank) ? s.playerRank : 0,
         played: [],
+        filter: readFilter(),
         _save: null,
         _finished: false,
         _open: false,
         _busy: false,
         _searching: false,
       };
+    },
+
+    // saveFilter keeps the Filter cards choice of the card ideas.
+    saveFilter(on) {
+      try {
+        localStorage.setItem(filterKey, on ? "1" : "0");
+      } catch {
+        // Storage is blocked; the choice lasts for this visit.
+      }
     },
 
     // save keeps the game that the server sent, and marks a game that the

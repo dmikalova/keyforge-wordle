@@ -35,6 +35,7 @@ templ GamePage(v PageView) {
 			}
 			@Stats(v.Stats)
 			@search()
+			@ideasBox()
 			@Game(v.Game)
 		</main>
 		<dialog id="mystats" class="mk-dialog stats-dialog" aria-labelledby="mystats-title">
@@ -218,3 +219,37 @@ templ StatsBody(v StatsView) {
 	</div>
 }
 
+
+// ideasBox is the row of random cards under the search, for ideas. Filter
+// cards keeps only the cards that fit the hints so far. The box loads its
+// cards after the page loads, and each guess sends new ones.
+templ ideasBox() {
+	<section class="ideas" aria-label="Card ideas" data-show="!$_finished" data-init="@get('/ideas')">
+		<div class="ideas-head">
+			<label class="ideas-filter">
+				<input type="checkbox" data-bind:filter data-on:change="keyfordle.saveFilter($filter); @get('/ideas')"/>
+				Filter cards
+			</label>
+			<button type="button" class="ideas-more" data-on:click="@get('/ideas')" title="Show other cards">
+				@icons.Shuffle(icons.Size(16))
+				<span>More ideas</span>
+			</button>
+		</div>
+		@Ideas(nil, false)
+	</section>
+}
+
+// Ideas is the list of card ideas. A tap puts the card in the search, ready
+// to submit. empty is true when no card fits the hints.
+templ Ideas(cs []IdeaView, empty bool) {
+	<div id="ideas" class="ideas-list">
+		for _, c := range cs {
+			<button type="button" class="idea" title={ c.Name } aria-label={ "Pick " + c.Name } data-on:click={ pickExpr(c.Name) }>
+				<img src={ imageOr(c.Image) } alt="" loading="lazy" width="300" height="420"/>
+			</button>
+		}
+		if empty {
+			<p class="ideas-none">No card fits all the hints.</p>
+		}
+	</div>
+}
