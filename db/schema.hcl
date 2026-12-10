@@ -1,6 +1,6 @@
 schema "keyforge_wordle" {}
 
-// One row per UTC day: the day's card and the running totals of finished games.
+// One row per UTC day: the day's card and the running totals of solved games.
 // The first request of the day inserts the row, so the day keeps its card even
 // if a later deploy changes the card pool.
 table "days" {
@@ -18,21 +18,6 @@ table "days" {
   }
 
   column "games_played" {
-    type    = integer
-    null    = false
-    default = 0
-  }
-
-  // The columns wins and losses are not in use. A game ends only with a win,
-  // so games_played counts the solved games. Drop the two columns by hand,
-  // then remove them here.
-  column "wins" {
-    type    = integer
-    null    = false
-    default = 0
-  }
-
-  column "losses" {
     type    = integer
     null    = false
     default = 0
