@@ -119,14 +119,16 @@ func New(o Options) *Server {
 	}
 }
 
-// Feedback returns the handler of the feedback form. It posts each message
-// to the Discord webhook, with the day on the page. An empty webhook turns
-// the form off: the page has no Feedback item, and a post gets 503.
+// Feedback returns the handler of the feedback form. On Cloud Run it sends
+// each message to the admin inbox, with the Discord webhook as the fallback
+// (feedback.NewSender). The message has the day on the page. Elsewhere it
+// posts to the Discord webhook. An empty webhook turns the form off: the
+// page has no Feedback item, and a post gets 503.
 func Feedback(webhook string, log *slog.Logger, now func() time.Time) *feedback.Handler {
 	return feedback.New(feedback.Config{
 		Site:     "keyfordle.keyforge.cards",
 		Identify: signedIn(),
-		Sender:   feedback.NewDiscord(webhook),
+		Sender:   feedback.NewSender(webhook),
 		Describe: feedback.Day("Day", "date", now),
 		Logger:   log,
 	})
