@@ -5,7 +5,6 @@ import (
 	"embed"
 	"io/fs"
 	"net/http"
-	"slices"
 
 	kfui "github.com/dmikalova/keyforge-ui"
 	"github.com/dmikalova/mklv-ui/assets"
@@ -32,13 +31,6 @@ var CreditKFStats = layout.Credit{
 	URL: "https://github.com/Valnor280/KFStats",
 }
 
-// storage are the localStorage keys of keyfordle.js. The About dialog lists
-// them.
-var storage = []layout.Entry{
-	{Name: "keyfordle_<date>", Purpose: "your guesses of that day"},
-	{Name: "keyfordle_completed_<date>", Purpose: "a mark that the day's totals count your game"},
-}
-
 // Site is the frame of every page: the header, the dialogs, the themes and
 // the static files. kfui.Themes builds the themes. Its test fails on a theme
 // below the contrast minimums, so a bad theme cannot get here.
@@ -54,7 +46,6 @@ var Site = func() *layout.Site {
 			kfui.CreditMasterVault,
 			kfui.CreditDatastar,
 		},
-		Storage:  storage,
 		TZ:       true,
 		Feedback: true,
 		Help:     layout.Help{Title: "How to play", Content: howToPlay()},
@@ -79,13 +70,6 @@ var Site = func() *layout.Site {
 func WithFeedback(on bool) *layout.Site {
 	s := *Site
 	s.Feedback = on
-
-	if !on {
-		s.About.Privacy.Server = slices.DeleteFunc(
-			slices.Clone(s.About.Privacy.Server),
-			func(l string) bool { return l == kfui.ServerFeedback },
-		)
-	}
 
 	return &s
 }
