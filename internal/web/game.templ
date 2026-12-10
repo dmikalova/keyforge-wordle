@@ -3,6 +3,7 @@ package web
 import (
 	"strconv"
 
+	"github.com/dmikalova/keyforge-ui/cardview"
 	"github.com/dmikalova/mklv-ui/icons"
 
 	"github.com/dmikalova/keyforge-wordle/internal/game"
@@ -137,7 +138,7 @@ templ Game(g GameView) {
 					The card was:
 					if g.AnswerCard != nil {
 						<button type="button" class="answer-card" data-mk-peek="#peek-answer" data-mk-peek-open aria-label={ "Card details: " + g.Answer }><strong>{ g.Answer }</strong></button>
-						@g.AnswerCard.Template("peek-answer", PeekSections)
+						@g.AnswerCard.Template("peek-answer", cardview.Standard())
 					} else {
 						<strong>{ g.Answer }</strong>
 					}
@@ -166,7 +167,7 @@ templ row(r RowView, i int) {
 			<button type="button" class="thumb" data-mk-peek={ "#" + peekID(i) } data-mk-peek-open aria-label={ "Card details: " + r.Name }>
 				<img class="card-img" src={ imageOr(r.Image) } alt={ r.Name } width="80" height="112"/>
 			</button>
-			@r.Card.Template(peekID(i), PeekSections)
+			@r.Card.Template(peekID(i), cardview.Standard())
 		}
 		<div class="row-body">
 			<div class="guess-name">

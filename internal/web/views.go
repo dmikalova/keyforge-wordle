@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
-	kfui "github.com/dmikalova/keyforge-ui"
+	"github.com/dmikalova/keyforge-ui/cardview"
 	"github.com/dmikalova/mklv-ui/layout"
 
 	"github.com/dmikalova/keyforge-wordle/internal/cards"
@@ -154,7 +154,7 @@ type GameView struct {
 	// Answer is the day's card, set only after a win.
 	Answer string
 	// AnswerCard is the card view of the day's card, set only after a win.
-	AnswerCard *kfui.Card
+	AnswerCard *cardview.Card
 	Count      int
 	Share      string
 	// Grid is the squares of Share, one line per guess. The page shows it
@@ -182,7 +182,7 @@ type RowView struct {
 	Image   string
 	Letters []LetterView
 	// Card is the card view of the guess.
-	Card  kfui.Card
+	Card  cardview.Card
 	Cells []CellView
 }
 
@@ -433,23 +433,31 @@ func imageOr(src string) string {
 // letterDelay staggers the flip of a new guess's letters.
 func letterDelay(pos int) string { return fmt.Sprintf("animation-delay: %dms", (pos-1)*50) }
 
-// PeekSections are the sections of the card view of a guess and of the
-// answer: the image, the name, the line and the gallery link. The page
-// shows the answer's view only after the game ends.
-const PeekSections = kfui.Compact
-
-// PeekCard is a card for the card view of mklv-ui peek. The gallery finds a
-// card by its title, so the title is the ID.
-func PeekCard(c cards.Card) kfui.Card {
-	return kfui.Card{
+// PeekCard is the standard card view of a card (cardview.Standard). The
+// gallery finds a card by its title, so the title is the ID. The page
+// shows the view of the answer only after the game ends.
+func PeekCard(c cards.Card) cardview.Card {
+	b := cardview.Basic{
 		ID:     c.Name,
 		Title:  c.Name,
 		Image:  imageOr(c.Image),
 		House:  c.House,
 		Type:   c.CardType,
 		Rarity: c.Rarity,
+		Traits: c.Traits,
+		Aember: strconv.Itoa(c.Amber),
 		Text:   c.CardText,
 	}
+
+	if c.Power != nil {
+		b.Power = *c.Power
+	}
+
+	if c.Armor != nil {
+		b.Armor = *c.Armor
+	}
+
+	return b.Card()
 }
 
 // peekID is the element ID of the card view template of guess row i.

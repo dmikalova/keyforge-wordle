@@ -431,32 +431,17 @@ main {
   border: none;
   border-radius: 6px;
   background: none;
-  cursor: zoom-in;
+  cursor: pointer;
 }
 
+/* A hover shows the card view (peek). A tap or a click opens it in a
+   dialog. */
 .thumb img {
   pointer-events: none;
-  position: relative;
-  z-index: 0;
   width: 5rem;
   height: 7rem;
   object-fit: contain;
   filter: drop-shadow(0 2px 4px color-mix(in srgb, var(--scrim) 50%, transparent));
-  transition:
-    transform 300ms,
-    z-index 0s 300ms;
-}
-
-/* A hover enlarges the card in place, as upstream did. A tap or a click
-   opens it full size. */
-@media (hover: hover) and (pointer: fine) {
-  .thumb:hover img {
-    z-index: 50;
-    transform: scale(5);
-    transition:
-      transform 300ms,
-      z-index 0s;
-  }
 }
 
 .thumb.blank {
