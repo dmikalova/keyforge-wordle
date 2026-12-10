@@ -125,6 +125,7 @@ func New(o Options) *Server {
 func Feedback(webhook string, log *slog.Logger, now func() time.Time) *feedback.Handler {
 	return feedback.New(feedback.Config{
 		Site:     "keyfordle.keyforge.cards",
+		Identify: signedIn(),
 		Sender:   feedback.NewDiscord(webhook),
 		Describe: feedback.Day("Day", "date", now),
 		Logger:   log,
