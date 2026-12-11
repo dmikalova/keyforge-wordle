@@ -88,8 +88,3 @@ func OGHandler() http.Handler {
 
 	return Site.Files.File(a.PreviewFile())
 }
-
-// NotFoundHandler serves the 404 page in the page shell.
-func NotFoundHandler(feedback bool) http.Handler {
-	return layout.NotFoundHandler(WithFeedback(feedback))
-}

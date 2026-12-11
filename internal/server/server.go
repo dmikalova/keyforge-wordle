@@ -184,8 +184,8 @@ func (s *Server) Handler() http.Handler {
 	}
 	mux.HandleFunc("GET /api/", apiNotFound)
 	mux.HandleFunc("POST /api/", apiNotFound)
-	// Every other path gets the 404 page in the page shell.
-	mux.Handle("GET /", web.NotFoundHandler(s.feedback.Enabled()))
+	// Every other path gets the 404 page: the game of today with a notice.
+	mux.HandleFunc("GET /", s.notFound)
 
 	// The upstream API paths end in a slash, so TrimSlash keeps /api/.
 	h := httpx.Headers(httpx.TrimSlash(http.NewCrossOriginProtection().Handler(mux), "/api/"))
@@ -269,7 +269,7 @@ func (s *Server) handleDay(w http.ResponseWriter, r *http.Request) {
 
 	day, err := s.dayOf(r, date)
 	if err != nil {
-		web.NotFoundHandler(s.feedback.Enabled()).ServeHTTP(w, r)
+		s.notFound(w, r)
 
 		return
 	}
@@ -700,4 +700,10 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, message string) {
 	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// notFound writes the 404 page: the game of today with the "Page not found"
+// notice, at the path that the reader asked for.
+func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
+	layout.NotFoundView(http.HandlerFunc(s.handleHome)).ServeHTTP(w, r)
 }
