@@ -83,13 +83,16 @@ func (c *checker) header() {
 	items := c.eval(
 		`[...document.querySelectorAll('#mk-menu .mk-item')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()).join('|')`,
 	)
-	// On a phone, Your stats moves from the header into the menu.
+	// On a phone, Your stats moves from the header into the menu, after
+	// Sign in.
 	want := "About|Theme|How to play"
 	if c.w.mobile {
 		want = "Your stats|" + want
 	}
 
-	c.expect("the menu has Feedback, About, Theme and How to play",
+	want = "Sign in|" + want
+
+	c.expect("the menu has Sign in, Feedback, About, Theme and How to play",
 		items == want || strings.Replace(items, "Feedback|", "", 1) == want, items)
 	c.shot("menu")
 	c.eval(`(() => { document.getElementById('mk-menu').hidePopover(); return '' })()`)
