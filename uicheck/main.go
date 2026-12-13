@@ -450,7 +450,12 @@ func (c *checker) long() {
 	// The answer opens its card view after the game ends.
 	c.jsClick(".answer-card")
 	c.waitFor(`document.querySelector('.mk-peek-dialog[open]') !== null`)
-	title := c.text(".mk-peek-dialog[open] .mk-card-title")
+	// The screen reader note of the title link is not part of the name.
+	title := c.eval(
+		`(() => { const t = document.querySelector('.mk-peek-dialog[open] .mk-card-title'); ` +
+			`if (!t) return ''; const k = t.cloneNode(true); k.querySelectorAll('.mk-sr').forEach((e) => e.remove()); ` +
+			`return k.textContent.trim() })()`,
+	)
 	c.expect("the card view of the answer", title == answer, title)
 	c.shot("answer-card")
 	c.jsClick(".mk-peek-dialog[open] [data-mk-close]")
