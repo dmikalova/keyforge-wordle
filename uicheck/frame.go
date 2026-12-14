@@ -83,14 +83,8 @@ func (c *checker) header() {
 	items := c.eval(
 		`[...document.querySelectorAll('#mk-menu .mk-item')].filter(e => e.offsetParent !== null).map(e => e.textContent.trim()).join('|')`,
 	)
-	// On a phone, Your stats moves from the header into the menu, after
-	// Sign in.
-	want := "About|Theme|How to play"
-	if c.w.mobile {
-		want = "Your stats|" + want
-	}
-
-	want = "Sign in|" + want
+	// Your stats stays in the header at every width.
+	want := "Sign in|About|Theme|How to play"
 
 	c.expect("the menu has Sign in, Feedback, About, Theme and How to play",
 		items == want || strings.Replace(items, "Feedback|", "", 1) == want, items)
