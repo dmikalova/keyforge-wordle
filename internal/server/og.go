@@ -93,14 +93,14 @@ func (s *Server) handleOGDay(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log.Warn("draw a day preview", "error", err, "day", date)
 
-		b, err = fs.ReadFile(kfui.Previews(), "previews/"+kfui.KeyFordle+".jpg")
+		b, err = fs.ReadFile(kfui.Previews(), "previews/"+kfui.KeyFordle+".webp")
 		if err != nil {
 			http.Error(w, "no image", http.StatusServiceUnavailable)
 
 			return
 		}
 
-		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Content-Type", "image/webp")
 		w.Header().Set("Cache-Control", cacheShort)
 		_, _ = w.Write(b)
 

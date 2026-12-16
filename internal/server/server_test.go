@@ -924,10 +924,11 @@ func TestLinkPreview(t *testing.T) {
 		t.Errorf("the page has no %q", want)
 	}
 
+	// The keyforge-ui preview is WebP. The old /og.jpg path still serves it.
 	img := httptest.NewRecorder()
 	h.ServeHTTP(img, httptest.NewRequest(http.MethodGet, "/og.jpg", nil))
 
-	if img.Code != http.StatusOK || img.Header().Get("Content-Type") != "image/jpeg" ||
+	if img.Code != http.StatusOK || img.Header().Get("Content-Type") != "image/webp" ||
 		img.Body.Len() < 10_000 {
 		t.Errorf(
 			"/og.jpg: %d %s %d bytes",
