@@ -75,9 +75,6 @@ func statsAction() layout.Action {
 func dayOG(v PageView) layout.OG {
 	o := ogImage
 	o.Image = Origin + OGDayPath(v.Day)
-	o.ImageAlt = DayTitle(
-		v.Day,
-	) + ", " + v.Label() + ": a face-down card with clues for house, power and set"
 
 	return o
 }
