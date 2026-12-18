@@ -9,7 +9,7 @@ import (
 )
 
 // Description is the description of the home page.
-const Description = "Guess the KeyForge card of the day! A Wordle-style game for KeyForge cards."
+const Description = "Guess the KeyForge card of the day! Each guess shows how close its house, set, type, rarity, power, armor, and Æmber are."
 
 // homeTitle is the title of the home page.
 const homeTitle = "KeyFordle - Daily Card Guessing Game"
@@ -37,6 +37,7 @@ func frame(v PageView) layout.Page {
 		Middle:      layout.DateNavBar(v.Nav()),
 		Actions:     []layout.Action{statsAction()},
 		Feedback:    templ.Attributes{"data-date": v.ID()},
+		Head:        layout.JSONLD(layout.WebSite("KeyFordle", Origin+"/", Description, "")),
 	}
 
 	// A first visit has no tz cookie, so the server made today's page for UTC.

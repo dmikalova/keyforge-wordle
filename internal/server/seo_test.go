@@ -121,3 +121,13 @@ func TestCanonical(t *testing.T) {
 		t.Error("the 404 page has a canonical link")
 	}
 }
+
+// TestJSONLD checks that the home page has the WebSite structured data.
+func TestJSONLD(t *testing.T) {
+	body := get(newServer(t, newFakeStore()), "/", "").Body.String()
+	if !strings.Contains(body, `<script type="application/ld+json">`) ||
+		!strings.Contains(body, `"@type":"WebSite"`) ||
+		!strings.Contains(body, `"url":"https://keyfordle.keyforge.cards/"`) {
+		t.Errorf("no WebSite JSON-LD in the home page")
+	}
+}
