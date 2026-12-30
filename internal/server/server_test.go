@@ -910,6 +910,42 @@ func TestFeedback(t *testing.T) {
 	}
 }
 
+// TestWebAppOriginAssociation checks that the site opts into the installed
+// app of keyforge.cards, and serves no manifest of its own.
+func TestWebAppOriginAssociation(t *testing.T) {
+	h := newServer(t, newFakeStore())
+
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(
+		rec,
+		httptest.NewRequest(http.MethodGet, "/.well-known/web-app-origin-association", nil),
+	)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+
+	var got map[string]map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("body %q is not JSON: %v", rec.Body.String(), err)
+	}
+
+	if len(got) != 1 || got["https://keyforge.cards/"]["scope"] != "/" {
+		t.Errorf(`body = %v, want {"https://keyforge.cards/":{"scope":"/"}}`, got)
+	}
+
+	if c := rec.Header().Get("Set-Cookie"); c != "" {
+		t.Errorf("Set-Cookie = %q, want none", c)
+	}
+
+	m := httptest.NewRecorder()
+	h.ServeHTTP(m, httptest.NewRequest(http.MethodGet, "/manifest.webmanifest", nil))
+
+	if m.Code != http.StatusNotFound {
+		t.Errorf("/manifest.webmanifest status = %d, want 404", m.Code)
+	}
+}
+
 // TestLinkPreview checks that a page points at the versioned KeyFordle
 // preview of keyforge-ui, and that the old /og.jpg serves the same image.
 func TestLinkPreview(t *testing.T) {

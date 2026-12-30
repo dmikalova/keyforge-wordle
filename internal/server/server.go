@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
+	kfui "github.com/dmikalova/keyforge-ui"
 	kfpreview "github.com/dmikalova/keyforge-ui/preview"
 	"github.com/dmikalova/mklv-ui/feedback"
 	"github.com/dmikalova/mklv-ui/httpx"
@@ -162,6 +163,11 @@ func (s *Server) Handler() http.Handler {
 	pages := sitemap.Handler(sitemap.Static(sitemap.URL{Loc: web.Origin + "/"}))
 	mux.Handle("GET "+sitemap.Path, pages)
 	mux.Handle("GET "+sitemap.PartPattern, pages)
+	// The site joins the one installed app of keyforge.cards: the landing page
+	// serves the only manifest, and this file opts the site into its scope.
+	if err := kfui.MountPWA(mux, kfui.KeyFordle); err != nil {
+		panic(err)
+	}
 	mux.Handle("GET /favicon.svg", web.FaviconHandler())
 	mux.Handle("GET /og.jpg", web.OGHandler())
 	mux.HandleFunc("GET /og/d/{file}", s.handleOGDay)
