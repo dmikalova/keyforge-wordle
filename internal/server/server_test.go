@@ -292,15 +292,14 @@ func TestPage(t *testing.T) {
 	}
 
 	// The shared frame: the name, the date controls with Today off, the
-	// rules in the Help dialog, the KFStats credit, and no footer.
+	// rules in the Help dialog, the About link to the credits, and no footer.
 	for _, want := range []string{
 		`<span class="mk-name">KeyFordle</span>`,
 		`<nav class="mk-datenav"`,
 		`<button type="button" class="mk-datenav-today" disabled`,
 		`data-mk-random`,
 		`<dialog id="mk-help"`,
-		"KeyFordle was created by the KFStats contributors (github.com/Valnor280/KFStats), " +
-			"MIT License",
+		`href="https://keyforge.cards/credits"`,
 		`<script src="/static/mklv-ui/js/tz.js?v=`,
 		`src="/static/js/keyfordle.js?v=`,
 	} {

@@ -1,5 +1,7 @@
 # keyforge-wordle
 
+Part of [keyforge.cards](https://github.com/dmikalova/keyforge.cards).
+
 KeyFordle, the daily KeyForge card-guessing game, at
 [keyfordle.keyforge.cards](https://keyfordle.keyforge.cards).
 
@@ -101,6 +103,13 @@ reads vex's catalogs only for the sets that the dataset does not have yet:
 ```sh
 mage cards -vex=../vex
 ```
+
+## Credits
+
+KeyFordle was created by the KFStats contributors
+([Valnor280/KFStats](https://github.com/Valnor280/KFStats)), MIT License. The
+[NOTICE](NOTICE) has the copyright notice and the license text. The About
+dialog links to the [credits of keyforge.cards](https://keyforge.cards/credits).
 
 ## License
 

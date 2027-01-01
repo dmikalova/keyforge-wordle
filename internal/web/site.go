@@ -24,13 +24,6 @@ var Static = func() fs.FS {
 	return sub
 }()
 
-// CreditKFStats is the attribution that the MIT License of KFStats asks for.
-var CreditKFStats = layout.Credit{
-	Text: "KeyFordle was created by the KFStats contributors " +
-		"(github.com/Valnor280/KFStats), MIT License",
-	URL: "https://github.com/Valnor280/KFStats",
-}
-
 // Site is the frame of every page: the header, the dialogs, the themes and
 // the static files. kfui.Themes builds the themes. Its test fails on a theme
 // below the contrast minimums, so a bad theme cannot get here.
@@ -41,15 +34,10 @@ var Site = func() *layout.Site {
 		Title:       "KeyFordle",
 		Description: Description,
 		Intro:       aboutText(),
-		Credits: []layout.Credit{
-			CreditKFStats,
-			kfui.CreditMasterVault,
-			kfui.CreditDatastar,
-		},
-		TZ:       true,
-		Feedback: true,
-		Help:     layout.Help{Title: "How to play", Content: howToPlay()},
-		Random:   true,
+		TZ:          true,
+		Feedback:    true,
+		Help:        layout.Help{Title: "How to play", Content: howToPlay()},
+		Random:      true,
 		Shortcuts: []layout.Shortcut{
 			{Keys: "← →", Text: "Go to the previous or the next day"},
 		},

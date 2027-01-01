@@ -52,7 +52,8 @@ stub in `accountStubs` for a new live URL of a page.
   The feedback, the tz cookie (`tz.js` and `localday`), the static files and
   the request limits are mklv-ui packages.
 - **Keep the KFStats credit.** The MIT License asks for it. It is in the
-  About dialog (`web.CreditKFStats`).
+  README.md (Credits) and NOTICE. The About dialog links to
+  keyforge.cards/credits, which lists it too.
 - **The database decides who wins.** The day's card is claimed with an insert
   that does nothing on conflict, then read back. A finished game is one
   `UPDATE ... RETURNING`. Do not replace either with a read followed by a write.
